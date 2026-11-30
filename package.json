@@ -1,0 +1,14 @@
+{
+  "name": "learn-cron",
+  "version": "1.0.0",
+  "description": "Learn cron syntax by practice: read a schedule in plain English and write the matching cron expression.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

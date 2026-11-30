@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f6f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
+  <title>Cron Quiz</title>
+  <meta name="description" content="Learn cron syntax: read a schedule in plain English and write the matching cron expression.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+  <script>
+    // Apply a saved theme before first paint so the page never flashes the wrong one.
+    // Key and values must match src/storage.js and src/theme.js.
+    try {
+      const theme = JSON.parse(localStorage.getItem('cronquiz.theme'));
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="src/styles.css">
+
+  <!-- Fetch every module in parallel instead of discovering imports one level at a time. -->
+  <link rel="modulepreload" href="src/cron.js">
+  <link rel="modulepreload" href="src/dom.js">
+  <link rel="modulepreload" href="src/format.js">
+  <link rel="modulepreload" href="src/generator.js">
+  <link rel="modulepreload" href="src/storage.js">
+  <link rel="modulepreload" href="src/theme.js">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="brand-name">Cron Quiz</span>
+    </div>
+    <div class="topbar-right">
+      <dl class="stats">
+        <div class="stat"><dt>Solved</dt><dd id="stat-solved">0/0</dd></div>
+        <div class="stat"><dt>Streak</dt><dd id="stat-streak">0</dd></div>
+        <div class="stat"><dt>Best</dt><dd id="stat-best">0</dd></div>
+      </dl>
+      <div class="theme-switch" role="group" aria-label="Color theme">
+        <button type="button" data-theme-choice="system" aria-pressed="true" title="Match system" aria-label="Match system">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+        </button>
+        <button type="button" data-theme-choice="light" aria-pressed="false" title="Light" aria-label="Light">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false" title="Dark" aria-label="Dark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <noscript><p class="card">Cron Quiz needs JavaScript to run.</p></noscript>
+
+    <section class="controls" aria-label="Settings">
+      <div class="segmented" id="level-group" role="group" aria-label="Difficulty">
+        <span class="seg-thumb" aria-hidden="true"></span>
+        <button type="button" data-level="easy" aria-pressed="true">Easy</button>
+        <button type="button" data-level="medium" aria-pressed="false">Medium</button>
+        <button type="button" data-level="hard" aria-pressed="false">Hard</button>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="live-toggle" role="switch" checked>
+        <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+        <span>Translate as I type</span>
+      </label>
+    </section>
+
+    <section class="card quiz" aria-labelledby="prompt">
+      <p class="eyebrow"><span id="question-number">Question 1</span><span class="eyebrow-dot" aria-hidden="true">·</span>Write the cron expression for</p>
+      <h1 class="prompt" id="prompt">…</h1>
+
+      <!-- A transparent input over a colored copy of its text (the mirror). -->
+      <div class="expression" id="expression">
+        <div class="mirror" id="mirror" aria-hidden="true"></div>
+        <input id="answer" class="answer" type="text"
+               spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go"
+               placeholder="* * * * *" aria-label="Your cron expression" aria-describedby="translation">
+      </div>
+
+      <div class="field-labels" id="field-labels" aria-hidden="true">
+        <span class="field-label" data-field="0">minute</span>
+        <span class="field-label" data-field="1">hour</span>
+        <span class="field-label" data-field="2">day of month</span>
+        <span class="field-label" data-field="3">month</span>
+        <span class="field-label" data-field="4">day of week</span>
+      </div>
+
+      <p class="translation" id="translation" aria-live="polite"></p>
+
+      <div class="actions">
+        <button type="button" id="btn-check" class="btn btn-primary">Check <kbd aria-hidden="true">↵</kbd></button>
+        <button type="button" id="btn-hint" class="btn">Hint</button>
+        <button type="button" id="btn-reveal" class="btn btn-ghost">Show answer</button>
+        <button type="button" id="btn-next" class="btn btn-primary" hidden>Next question <kbd aria-hidden="true">↵</kbd></button>
+      </div>
+
+      <ol class="hints" id="hints"></ol>
+      <div class="feedback" id="feedback" role="status" hidden></div>
+    </section>
+
+    <section class="card reference" aria-labelledby="ref-title">
+      <h2 id="ref-title">Cheat sheet</h2>
+      <div class="ref-grid">
+        <div>
+          <h3>Fields</h3>
+          <ul class="ref-fields" id="ref-fields">
+            <li data-field="0"><span class="rf-name">minute</span><span class="rf-val"><code>0–59</code></span></li>
+            <li data-field="1"><span class="rf-name">hour</span><span class="rf-val"><code>0–23</code></span></li>
+            <li data-field="2"><span class="rf-name">day of month</span><span class="rf-val"><code>1–31</code></span></li>
+            <li data-field="3"><span class="rf-name">month</span><span class="rf-val"><code>1–12</code> or <code>JAN–DEC</code></span></li>
+            <li data-field="4"><span class="rf-name">day of week</span><span class="rf-val"><code>0–6</code> or <code>SUN–SAT</code></span></li>
+          </ul>
+          <p class="ref-note">In day of week, <code>7</code> is Sunday too.</p>
+        </div>
+        <div>
+          <h3>Symbols</h3>
+          <ul class="ref-symbols">
+            <li><span class="sym">*</span><span>any value</span></li>
+            <li><span class="sym">,</span><span>list — <code>1,15</code></span></li>
+            <li><span class="sym">-</span><span>range — <code>1-5</code></span></li>
+            <li><span class="sym">/</span><span>step — <code>*/15</code>, <code>0-20/5</code></span></li>
+          </ul>
+        </div>
+      </div>
+      <details class="more">
+        <summary>Shortcuts and gotchas</summary>
+        <ul>
+          <li><code>@yearly</code> = <code>0 0 1 1 *</code>, <code>@monthly</code> = <code>0 0 1 * *</code>, <code>@weekly</code> = <code>0 0 * * 0</code>, <code>@daily</code> = <code>0 0 * * *</code>, <code>@hourly</code> = <code>0 * * * *</code>.</li>
+          <li>When <em>both</em> day of month and day of week are set, the job runs when <em>either</em> one matches: <code>0 0 1 * 1</code> runs on the 1st <em>and</em> every Monday.</li>
+          <li><code>5/15</code> means “every 15th from 5”, the same as <code>5-59/15</code>.</li>
+          <li>Answers are checked by meaning, so <code>0 9-17 * * MON-FRI</code> and <code>0 9-17 * * 1-5</code> are both right.</li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="card history" id="history-card" aria-labelledby="history-title" hidden>
+      <h2 id="history-title">This session</h2>
+      <ol class="history-list" id="history"></ol>
+    </section>
+  </main>
+
+  <footer class="footer">Standard 5-field cron syntax · answers are checked by meaning, not by text</footer>
+</body>
+</html>
